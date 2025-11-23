@@ -172,13 +172,25 @@ const Menu = () => {
           href: "/list/news",
           visible: ["Sadmin", "admin","user","invite"],
         },
+        {
+          icon: "/img/lesson.png",
+          label: "Modules Tuteur",
+          href: "/tutor",
+          visible: ["Sadmin", "admin", "user", "invite", "parent"],
+        },
+        {
+          icon: "/img/parent.png",
+          label: "Mes Enfants",
+          href: "/tutor/children",
+          visible: ["parent"],
+        },
        
        
         {
           icon: "/img/lesson.png",
           label: "Urgences",
           href: "/list/urgences",
-          visible: ["Sadmin", "admin"],
+          visible: ["Sadmin", "admin", "user"],
         },
        
         {
@@ -186,6 +198,12 @@ const Menu = () => {
           label: "addNews",
           href: "/list/forms/news",
           visible: ["Sadmin", "admin"],
+        },
+        {
+          icon: "/img/result.png",
+          label: "Suivi Progrès",
+          href: "/tutor/progress",
+          visible: ["Sadmin", "admin", "parent"],
         },
       ],
     },

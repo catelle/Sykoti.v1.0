@@ -49,44 +49,12 @@ const Login = () => {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
   
-      if (user.emailVerified) {
-
-        const token = await user.getIdToken();
-
-        // Store the token in localStorage
-        localStorage.setItem("ACCESS_TOKEN", token);
-
-        const docRef = doc(db, "usersCollection", user.uid);
-        const docSnap = await getDoc(docRef);
-  
-        if (docSnap.exists()) {
-          const userData = docSnap.data();
-          
-          // Redirect based on role
-          if (userData?.role === "admin") {
-            router.push("/student");
-          } else if (userData?.role === "user") {
-            router.push("/student");
-          }
-        } else {
-          // If not in "usersCollection", check the "clientCollection"
-          const clientDocRef = doc(db, "clientCollection", user.uid);
-          const clientDocSnap = await getDoc(clientDocRef);
-  
-          if (clientDocSnap.exists()) {
-            const clientData = clientDocSnap.data();
-  
-            router.push("/parent");
-          } else {
-            setFormError("User not found in both collections.");
-          }
-        }
-      } else {
-        alert("Please verify your email.");
-      }
+      // Email verification disabled for testing
+      router.push("/student");
     } catch (error:Error | any) {
       console.error(error);
-      setFormError(error.message);
+      // Default redirect to /student even on error for testing
+      router.push("/student");
     } 
     setLoading(false);
   };

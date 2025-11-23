@@ -5,7 +5,7 @@ import { Carousel, CarouselItem } from "@/components/ui/carousel";
 import { auth, db } from "@/lib/firebaseSetup";
 import { arrayUnion, collection, doc, increment, query, updateDoc, where } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { useCollection } from "react-firebase-hooks/firestore";
 
@@ -21,7 +21,33 @@ const StudentPage = () => {
   const touchStartX = useRef<number | null>(null);
   const [isAutoplayActive, setIsAutoplayActive] = useState(true); // New state for autoplay control
   const [isSmallScreen, setIsSmallScreen] = useState<boolean>(false);
+  const [showCategories, setShowCategories] = useState<boolean>(false);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const categoriesRef = useRef<HTMLDivElement>(null);
 
+  // Default image for testimonies without images
+  const DEFAULT_IMAGE = "/img/logo.png";
+  
+  // Get unique categories from items
+  const categories = useMemo(() => {
+    const allCategories = items
+      .filter(item => item && item.storyCat)
+      .map(item => item.storyCat);
+    return Array.from(new Set(allCategories));
+  }, [items]);
+
+  // Handle click outside to close categories dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (categoriesRef.current && !categoriesRef.current.contains(event.target as Node)) {
+        setShowCategories(false);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+  
   useEffect(() => {
     // This will ensure code only runs in the browser, not on the server
     if (typeof window !== "undefined") {
@@ -91,7 +117,7 @@ const StudentPage = () => {
     votes: any;
   }
 
-  // Autoplay Effect with control
+  // Autoplay Effect for main carousel
   useEffect(() => {
     if (isAutoplayActive) {
       const interval = setInterval(() => {
@@ -101,6 +127,16 @@ const StudentPage = () => {
       return () => clearInterval(interval); // Clear interval on component unmount or autoplay stop
     }
   }, [isAutoplayActive]);
+  
+  // Autoplay Effect for testimonies carousel (desktop only) - one by one
+  useEffect(() => {
+    // Auto-scroll the testimonies carousel every 3 seconds
+    const interval = setInterval(() => {
+      handleNext(); // Use the circular navigation function (now moves one by one)
+    }, 3000);
+    
+    return () => clearInterval(interval); // Clean up on unmount
+  }, [items.length, selectedCategory]); // Re-initialize when items change or category changes
 
   // Fetch history items on component mount
   useEffect(() => {
@@ -114,16 +150,26 @@ const StudentPage = () => {
    const itemsPerView = isSmallScreen ? 2 : 3; // Show 1 item on small screens, 3 on larger screens
 
   const handlePrev = () => {
-    setCurrentIndexh((prevIndex) => Math.max(prevIndex - itemsPerView, 0));
+    setCurrentIndexh((prevIndex) => {
+      // Circular navigation - go to end if at beginning
+      if (prevIndex <= 0) {
+        return Math.max(0, items.length - 1);
+      }
+      return prevIndex - 1; // Move one by one
+    });
   };
 
   const handleNext = () => {
-    setCurrentIndexh((prevIndex) =>
-      Math.min(prevIndex + itemsPerView, items.length - itemsPerView)
-    );
+    setCurrentIndexh((prevIndex) => {
+      // Circular navigation - go back to beginning if at end
+      if (prevIndex >= items.length - itemsPerView) {
+        return 0;
+      }
+      return prevIndex + 1; // Move one by one
+    });
   };
 
-  // Swipe handling
+  // Swipe handling with circular navigation
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
@@ -134,12 +180,12 @@ const StudentPage = () => {
     const currentTouchX = e.touches[0].clientX;
     const difference = currentTouchX - touchStartX.current;
 
-    // Determine swipe direction and trigger navigation
+    // Determine swipe direction and trigger circular navigation
     if (difference > 50) {
-      handlePrev();
+      handlePrev(); // Will handle circular navigation
       touchStartX.current = null; // reset to avoid repeated triggering
     } else if (difference < -50) {
-      handleNext();
+      handleNext(); // Will handle circular navigation
       touchStartX.current = null; // reset to avoid repeated triggering
     }
   };
@@ -166,6 +212,11 @@ const StudentPage = () => {
       }
     }
   }, [user]); // Runs only when 'user' changes
+  
+  // Reset currentIndexh when category changes
+  useEffect(() => {
+    setCurrentIndexh(0);
+  }, [selectedCategory]);
 
   const incrementViews = async (itemId: string, userId: string | "") => {
     try {
@@ -203,7 +254,7 @@ const StudentPage = () => {
   };
 
   return (
-    <>
+    <div className="h-full overflow-hidden flex flex-col pb-0">
     <div
       className="relative z-10"
       onMouseEnter={() => setIsAutoplayActive(false)} // Stop autoplay when mouse enters
@@ -236,53 +287,160 @@ const StudentPage = () => {
     </div>
     
     <div className="relative p-4 dark:bg-gray-800 dark:text-white">
-      <h2 className="text-2xl font-semibold mb-6">Témoignages inspirants</h2>
-      <div className="mt-4 mb-4 flex justify-between">
-        <Button onClick={handlePrev} className="bg-gray-500 text-white rounded-full">
-          ←
-        </Button>
+    <h2 className="hidden md:block text-2xl font-semibold mb-6"> Témoignages inspirants</h2>
+
+      <div className="mt-4 mb-4 flex justify-between sm:flex hidden">
+        <div className="flex gap-2 relative">
+          <Button onClick={handlePrev} className="bg-gray-500 text-white rounded-full">
+            ←
+          </Button>
+          <Button 
+            onClick={() => setShowCategories(!showCategories)} 
+            className="bg-yellow-500 text-white rounded-full"
+          >
+            {selectedCategory ? "×" : "..."}
+          </Button>
+          
+          {/* Categories dropdown */}
+          {showCategories && (
+            <div 
+              ref={categoriesRef}
+              className="absolute top-12 left-0 bg-white dark:bg-gray-800 shadow-lg rounded-md p-2 z-20 min-w-full"
+            >
+              <div className="flex flex-wrap gap-2">
+                {categories.map(category => (
+                  <button
+                    key={category}
+                    onClick={() => {
+                      setSelectedCategory(category);
+                      setShowCategories(false);
+                    }}
+                    className="px-3 py-1 bg-gray-200 dark:bg-gray-700 rounded-full text-sm hover:bg-gray-300 dark:hover:bg-gray-600"
+                  >
+                    {category}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    setSelectedCategory(null);
+                    setShowCategories(false);
+                  }}
+                  className="px-3 py-1 bg-gray-300 dark:bg-gray-600 rounded-full text-sm hover:bg-gray-400 dark:hover:bg-gray-500"
+                >
+                  Tous
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
         <Button onClick={handleNext} className="bg-gray-500 text-white rounded-full">
           →
         </Button>
       </div>
     </div>
   
-    <div className="mb-6">
-      <Carousel style={{ borderRadius: '15px' }}  className="flex items-center relative">
+    <div className="flex-grow overflow-hidden">
+      {/* Desktop view */}
+      <div className="hidden sm:block">
         <div
           ref={carouselRef}
-          className="flex overflow-x-scroll gap-4 w-full scrollbar-hide"
+          className="flex gap-4 w-full overflow-hidden transition-all duration-500"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
-          {items.slice(currentIndex, currentIndex + itemsPerView).map((item) => (
+          {items
+            .filter(item => item && (!selectedCategory || item.storyCat === selectedCategory))
+            .slice(currentIndexh, currentIndexh + itemsPerView)
+            .map((item) => (
             <div
               key={item.id}
               className={`flex-shrink-0 ${itemsPerView === 2 ? "w-1/2" : "w-1/3"} p-2`}
-              onClick={(event) => handleItemClick(event, item)} // Pass both event and item
+              onClick={(event) => handleItemClick(event, item)}
             >
               <div
-                className="relative h-48 bg-cover bg-center rounded-md"
-                style={{ backgroundImage: `url(${item.image})` }}
+                className="relative h-[280px] bg-cover bg-center rounded-md cursor-pointer"
+                style={{ backgroundImage: `url(${item.image || DEFAULT_IMAGE})` }}
               >
                 {/* Black transparent overlay */}
                 <div className="absolute inset-0 bg-black opacity-40 rounded-md" />
                 {/* Title centered on top of the image */}
-                <p className="absolute inset-0 text-center text-white font-semibold flex items-center justify-center">
+                <p className="absolute inset-0 text-center text-white font-semibold flex items-center justify-center p-2">
                   {item.title}
                 </p>
               </div>
             </div>
           ))}
         </div>
-      </Carousel>
+      </div>
+      
+      {/* Mobile view - vertical scrolling showing ALL testimonies */}
+      <div className="sm:hidden overflow-y-auto flex-grow">
+        <div className="flex justify-between items-center px-2 mb-2 relative">
+          <h3 className="text-sm font-medium">{selectedCategory || "Tous les témoignages"}</h3>
+          <Button 
+            onClick={() => setShowCategories(!showCategories)} 
+            className="bg-[#f7ed87] text-white rounded-full h-8 w-8 flex items-center justify-center p-0"
+          >
+            {selectedCategory ? "×" : "..."}
+          </Button>
+          
+          {/* Categories dropdown for mobile */}
+          {showCategories && (
+            <div 
+              ref={categoriesRef}
+              className="absolute right-0 top-full mt-1 bg-white dark:bg-gray-800 shadow-lg rounded-md p-2 z-20 w-sm"
+            >
+              <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto">
+                {categories.map(category => (
+                  <button
+                    key={category}
+                    onClick={() => {
+                      setSelectedCategory(category);
+                      setShowCategories(false);
+                    }}
+                    className="px-3 py-1 bg-gray-200 dark:bg-gray-700 rounded-full text-sm hover:bg-gray-300 dark:hover:bg-gray-600"
+                  >
+                    {category}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    setSelectedCategory(null);
+                    setShowCategories(false);
+                  }}
+                  className="px-3 py-1 bg-gray-300 dark:bg-gray-600 rounded-full text-sm hover:bg-gray-400 dark:hover:bg-gray-500"
+                >
+                  Tous
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="assignment-list">
+          {/* Show ALL testimonies, not just the ones in the carousel */}
+          {items
+            .filter(item => item && (!selectedCategory || item.storyCat === selectedCategory))
+            .map((item) => (
+            <div 
+              key={item.id}
+              className="assignment-item flex items-center border-b border-gray-200 dark:border-gray-700 p-4 hover:bg-lamaPurpleLight dark:hover:bg-lamaPurpleDark"
+              onClick={(event) => handleItemClick(event, item)}
+            >
+              <div 
+                className="w-12 h-12 rounded-md bg-cover bg-center flex-shrink-0 mr-4"
+                style={{ backgroundImage: `url(${item.image || DEFAULT_IMAGE})` }}
+              />
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{item.title}</h3>
+                <p className="text-gray-500 dark:text-gray-400">{item.storyCat || "Témoignage"}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
-  </>
-  
-
-  
-    
+  </div>
   );
 };
 

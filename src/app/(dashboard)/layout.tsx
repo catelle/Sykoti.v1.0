@@ -1,4 +1,5 @@
 import InstallButton from "@/components/InstallPromt";
+import AIFloatingButton from "@/components/AIFloatingButton";
 import Menu from "@/components/Menu";
 import Navbar from "@/components/Navbar";
 import Image from "next/image";
@@ -27,6 +28,7 @@ export default function DashboardLayout({
       <Navbar />
       {children}
       <InstallButton />
+      <AIFloatingButton />
     </div>
   </div>
   

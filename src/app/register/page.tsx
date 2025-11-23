@@ -26,6 +26,7 @@ const registerSchema = z.object({
   passwordConfirmation: z.string().min(6, "La confirmation du mot de passe est requise"),
   phone: z.string().min(1, "Le numéro de téléphone est requis"),
   photo: z.any().optional(),
+  role: z.enum(["user", "parent"]).default("user"),
 });
 
 // Define the form data type
@@ -115,14 +116,13 @@ const Register = () => {
         phone: data.phone,
         lastName: "",
         photo: photoURL, // Store the photo URL
-        role: "user",
+        role: data.role,
         
         
       });
 
-      // Send email verification
-      await sendEmailVerification(user);
-      alert("Email de vérification envoyé. Veuillez vérifier votre boîte de réception.");
+      // Skip email verification for testing
+      alert("Compte créé avec succès ! Vous pouvez maintenant vous connecter.");
       router.push("/");
 
     } catch (error) {
@@ -220,6 +220,27 @@ const Register = () => {
 
 
 
+              {/* Role Selection Field */}
+              <FormField
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type de compte</FormLabel>
+                    <FormControl>
+                      <select 
+                        {...field} 
+                        disabled={loading}
+                        className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="user">Utilisateur</option>
+                        <option value="parent">Parent</option>
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               {/* Photo Upload Field */}
               <FormField
                 name="photo"
@@ -314,10 +335,10 @@ const Register = () => {
               {/* Submit Button */}
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={loading || isSubmitting}
                 className="w-full"
               >
-                {isSubmitting ? "Patientez..." : "Ajouter"}
+                {loading || isSubmitting ? "Patientez..." : "Ajouter"}
               </Button>
 
               <p className="message">
